@@ -263,8 +263,11 @@ function SubscriptionRowItem({
             {meta}
           </Text>
           {onViewTransactions ? (
+            // Hug the label: a full-width target with hitSlop swallowed
+            // taps meant for the row (opening the subscription).
             <Pressable
-              hitSlop={8}
+              hitSlop={{ top: 0, bottom: 6, left: 0, right: 8 }}
+              style={{ alignSelf: "flex-start", marginTop: 3 }}
               onPress={() => {
                 tap();
                 onViewTransactions();
@@ -275,7 +278,6 @@ function SubscriptionRowItem({
                   color: toneSolid,
                   fontSize: t.micro,
                   fontFamily: fontFamily.bodySemiBold,
-                  marginTop: 3,
                 }}
               >
                 View transactions ›
