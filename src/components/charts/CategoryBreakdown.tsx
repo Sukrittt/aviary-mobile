@@ -951,7 +951,8 @@ export function CategoryBreakdown({
                       </Text>
                       {isSelected && mode === "category" && (
                         <Pressable
-                          hitSlop={8}
+                          hitSlop={{ top: 0, bottom: 6, left: 0, right: 8 }}
+                          style={{ alignSelf: "flex-start", marginTop: 4 }}
                           onPress={() =>
                             router.push({
                               pathname: "/(tabs)/activity",
@@ -964,7 +965,6 @@ export function CategoryBreakdown({
                               color: tokens.accent,
                               fontSize: 12,
                               fontFamily: fontFamily.bodySemiBold,
-                              marginTop: 4,
                             }}
                           >
                             View transactions ›
