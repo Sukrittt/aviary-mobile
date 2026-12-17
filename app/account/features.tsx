@@ -9,6 +9,7 @@ import { Toggle } from '@/src/components/ui/Toggle'
 import { Alert } from '@/src/components/ui/AlertHost'
 import { useUser, useUpdateUser } from '@/src/hooks/useUser'
 import { useFeedOn } from '@/src/hooks/useActivityView'
+import { setForecastOn, useForecastOn } from '@/src/hooks/useForecast'
 import { HIDEABLE_FEATURES, hiddenFeatures, type HideableFeature } from '@/src/lib/features'
 
 export default function FeaturesScreen() {
@@ -17,6 +18,7 @@ export default function FeaturesScreen() {
   const router = useRouter()
   const user = useUser().data
   const feedOn = useFeedOn().on
+  const forecastOn = useForecastOn()
   const updateUser = useUpdateUser()
 
   // Local copy so a flip shows instantly and rapid flips build on each other,
@@ -89,6 +91,14 @@ export default function FeaturesScreen() {
                   )
                 }
               />
+            </View>
+            <View style={[styles.divider, { backgroundColor: tokens.border }]} />
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowLabel, { color: tokens.text, fontFamily: fontFamily.bodySemiBold }]}>Month-end forecast</Text>
+                <Text style={[styles.rowHint, { color: tokens.text2 }]}>Which envelopes run out before month end</Text>
+              </View>
+              <Toggle accessibilityLabel="Month-end forecast" value={forecastOn} onValueChange={setForecastOn} />
             </View>
           </View>
           <Text style={[styles.footnote, { color: tokens.text3 }]}>
