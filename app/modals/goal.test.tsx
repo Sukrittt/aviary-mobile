@@ -39,6 +39,8 @@ it('types the target on the numpad and saves it with its month', async () => {
   for (const d of ['5', '0', '0', '0']) fireEvent.press(getByLabelText(d))
   // The month opens on two wheels, starting at this month. A turn of the month wheel is next month.
   fireEvent.press(getByText('Pick a month'))
+  // In December next month is next year's January, and the wheels turn separately.
+  if (MONTH.endsWith('-12')) fireEvent(getByLabelText('Year'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } })
   fireEvent(getByLabelText('Month'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } })
   fireEvent.press(getByText('Done'))
   // The row's own math: 5,000 over this month and next, from nothing before this month's 1,500.
