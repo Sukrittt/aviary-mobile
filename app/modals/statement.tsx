@@ -23,7 +23,7 @@ import { invalidateExpenseCreateQueries } from '@/src/lib/expenseQueries'
 import { useCategories, useCategoryTint } from '@/src/hooks/useCategories'
 import { readStatement, StatementFailure, type StatementItem, type StatementProposal } from '@/src/api/statement'
 import type { PickedFile } from '@/src/api/imports'
-import { byDay, caughtUp, creditsLine, daySpan, statementExpense, type CaughtUp } from '@/src/features/fill-gap/gap'
+import { byDay, caughtUp, creditsLine, daySpan, statementExpense, uncategorizedLine, type CaughtUp } from '@/src/features/fill-gap/gap'
 import { downscaleImage } from '@/src/lib/downscaleImage'
 import { canPickFiles, pickFile } from '@/src/lib/filePicker'
 import { formatDateShort } from '@/src/lib/format'
@@ -54,7 +54,8 @@ const SAVE_CONCURRENCY = 4
 const select = () => Haptics.selectionAsync().catch(() => {})
 const failedBuzz = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {})
 
-type RowState = { checked: boolean; category: string }
+/** `logged`: an earlier round already added it, so it's off the list. */
+type RowState = { checked: boolean; category: string; logged?: boolean }
 
 /**
  * "Add from statement or screenshot", from log-expense's More sheet and the
@@ -187,7 +188,7 @@ function StatementScreen() {
 
   async function log() {
     if (!proposal) return
-    const toLog = proposal.items.filter((i) => rows[i.id].checked)
+    const toLog = checked
     tap()
     setSaving('saving')
     setError('')
@@ -227,22 +228,32 @@ function StatementScreen() {
       setError(`Couldn't log ${failed === toLog.length ? 'these' : failed}. Check your connection and try again.`)
       return
     }
-    track('statement_logged', { rows: toLog.length, unchecked: proposal.items.length - toLog.length })
+    const waiting = ticked.length - toLog.length
+    track('statement_logged', { rows: toLog.length, unchecked: items.length - ticked.length, uncategorized: waiting })
+    if (waiting > 0) {
+      // Some ticked rows still have no category: take the logged ones off the list and leave those here to finish.
+      setRows((prev) => ({ ...prev, ...Object.fromEntries(toLog.map((i) => [i.id, { ...prev[i.id], logged: true }])) }))
+      setSaving('idle')
+      return
+    }
     // Everything newly saved here, with the category it was saved under, including rows an earlier failed try saved and you've since unticked.
     setDone(caughtUp(proposal.items.filter((i) => logged.current.get(i.id) != null).map((i) => ({ amount: i.amount, date: i.date, category: logged.current.get(i.id) ?? '' }))))
     setSaving('success')
   }
 
   const busy = saving !== 'idle'
-  const items = proposal?.items ?? []
-  const checked = items.filter((i) => rows[i.id]?.checked)
-  const missing = checked.some((i) => !rows[i.id].category)
+  const items = (proposal?.items ?? []).filter((i) => !rows[i.id]?.logged)
+  const loggedCount = (proposal?.items.length ?? 0) - items.length
+  const ticked = items.filter((i) => rows[i.id]?.checked)
+  // Only these get logged. A ticked row with no category waits, it doesn't hold up the rest.
+  const checked = ticked.filter((i) => rows[i.id].category)
+  const waitingLine = uncategorizedLine(ticked.length - checked.length, checked.length)
   const total = checked.reduce((sum, i) => sum + i.amount, 0)
   const credits = proposal ? creditsLine(proposal.credits) : null
   const picking = items.find((i) => i.id === pickingFor)
-  const days = useMemo(() => byDay(proposal?.items ?? []), [proposal])
+  const days = byDay(items)
   const dates = items.map((i) => i.date).sort()
-  const allOn = items.length > 0 && checked.length === items.length
+  const allOn = items.length > 0 && ticked.length === items.length
   const setChecked = (ids: string[], on: boolean) =>
     setRows((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, { ...prev[id], checked: on }])) }))
   const caption = { color: tokens.text2, fontFamily: fontFamily.bodyMedium, fontSize: type.caption }
@@ -363,22 +374,23 @@ function StatementScreen() {
           </ScrollView>
           <View style={[styles.footer, { padding: space.lg, paddingBottom: insets.bottom + space.md, gap: space.sm, borderTopColor: tokens.border }]}>
             {credits && <Text style={caption}>{credits}</Text>}
-            {missing && <Text style={{ ...caption, color: tokens.warnInk }}>Pick a category for the ticked rows to log them.</Text>}
+            {loggedCount > 0 && <Text accessibilityLiveRegion="polite" style={caption}>{loggedCount} logged. The rest are up to you.</Text>}
+            {waitingLine && <Text style={{ ...caption, color: tokens.warnInk }}>{waitingLine}</Text>}
             {error !== '' && <Text accessibilityRole="alert" style={{ ...caption, color: tokens.coral }}>{error}</Text>}
             {saving === 'idle' && checked.length > 0 ? (
-              <SlideToConfirm icon={Receipt} label={`Slide to log ${checked.length} · ${formatMoney(total)}`} onConfirm={log} disabled={missing} />
+              <SlideToConfirm icon={Receipt} label={`Slide to log ${checked.length} · ${formatMoney(total)}`} onConfirm={log} />
             ) : (
             <Pressable
               accessibilityRole="button"
               onPress={log}
-              disabled={busy || checked.length === 0 || missing}
-              accessibilityState={{ disabled: busy || checked.length === 0 || missing, busy: saving === 'saving' }}
+              disabled={busy || checked.length === 0}
+              accessibilityState={{ disabled: busy || checked.length === 0, busy: saving === 'saving' }}
               style={[
                 styles.primary,
                 {
                   backgroundColor: saving === 'success' ? tokens.successBg : saving === 'saving' ? tokens.inputBg : tokens.accent,
                   borderRadius: radius.full,
-                  opacity: saving === 'idle' && (checked.length === 0 || missing) ? 0.5 : 1,
+                  opacity: saving === 'idle' && checked.length === 0 ? 0.5 : 1,
                 },
               ]}
             >
@@ -395,7 +407,7 @@ function StatementScreen() {
                 </>
               ) : (
                 <Text style={{ color: tokens.onAccent, fontFamily: fontFamily.bodyBold, fontSize: type.body }}>
-                  Tick what to add
+                  {ticked.length ? 'Pick a category first' : 'Tick what to add'}
                 </Text>
               )}
             </Pressable>

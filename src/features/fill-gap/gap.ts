@@ -109,3 +109,10 @@ export function byDay<T extends { date: string }>(rows: T[]): { date: string; ro
   for (const row of rows) days.set(row.date, [...(days.get(row.date) ?? []), row])
   return [...days].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([date, rows]) => ({ date, rows }))
 }
+
+/** The line over the log button when some ticked rows have no category: those wait, the rest can go. */
+export function uncategorizedLine(waiting: number, ready: number): string | null {
+  if (waiting === 0) return null
+  if (ready === 0) return 'Pick a category for the ticked rows to log them.'
+  return waiting === 1 ? "1 still needs a category, so it won't be logged yet." : `${waiting} still need a category, so they won't be logged yet.`
+}
