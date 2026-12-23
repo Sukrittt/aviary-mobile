@@ -84,7 +84,7 @@ it('reads a statement file and leaves likely-logged and older rows unticked', as
 it('logs only ticked rows, each with its hashed client_id', async () => {
   const screen = await openReview()
   fireEvent.press(screen.getByLabelText(/Add Chai/))
-  expect(screen.getByText('Pick a category for the ticked rows to log them.')).toBeTruthy()
+  expect(screen.getByText("1 still needs a category, so it won't be logged yet.")).toBeTruthy()
   fireEvent.press(screen.getByLabelText('Pick a category for Chai'))
   fireEvent.press(screen.getByText('pick-food'))
   // Left in flight: this is about what gets sent, and the success tick would animate past the test.
@@ -153,6 +153,36 @@ it('counts a row an earlier failed try already saved, even once it is unticked',
   } finally {
     jest.useRealTimers()
   }
+})
+
+it('logs the rows that have a category, then keeps the rest here to finish', async () => {
+  jest.useFakeTimers()
+  try {
+    const screen = await openReview()
+    fireEvent.press(screen.getByText('Tick all'))
+    // Chai has no category: it must not block the other two.
+    slide(screen.getByLabelText(/^Slide to log 2 · /))
+    expect(await screen.findByText('2 logged. The rest are up to you.')).toBeTruthy()
+    expect(mockMutate.mock.calls.map((c) => c[0].client_id)).toEqual(['statement:a', 'statement:b'])
+    expect(screen.queryByLabelText(/Add Swiggy/)).toBeNull()
+
+    fireEvent.press(screen.getByLabelText('Pick a category for Chai'))
+    fireEvent.press(screen.getByText('pick-food'))
+    await logAndFinish(screen, /^Slide to log 1 · /, 3)
+    expect(await screen.findByText("You're caught up.")).toBeTruthy()
+    // Both rounds count.
+    expect(screen.getByText('3 payments added')).toBeTruthy()
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
+it('has nothing to log while no ticked row has a category', async () => {
+  const screen = await openReview()
+  fireEvent.press(screen.getByLabelText(/Add Swiggy/))
+  fireEvent.press(screen.getByLabelText(/Add Chai/))
+  expect(screen.getByText('Pick a category for the ticked rows to log them.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Pick a category first', disabled: true })).toBeTruthy()
 })
 
 async function logAndFinish(screen: Awaited<ReturnType<typeof openReview>>, label: RegExp, calls: number) {
