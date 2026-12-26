@@ -3,6 +3,7 @@ import { createTestQueryClient, renderWithProviders } from '@/src/test-utils/ren
 import type { Forecast } from '@/src/api/forecast'
 import { ForecastCard } from './ForecastCard'
 import { ForecastLine } from '../home/ForecastLine'
+import { setForecastOn } from '@/src/hooks/useForecast'
 
 let mockForecast: Forecast
 let mockUser: { hiddenFeatures?: string[] } = { hiddenFeatures: [] }
@@ -28,6 +29,7 @@ const forecast: Forecast = {
 beforeEach(() => {
   mockForecast = forecast
   mockUser = { hiddenFeatures: [] }
+  setForecastOn(true)
 })
 
 it('lists envelopes, run-outs first, then next month', async () => {
@@ -60,6 +62,22 @@ it('stays off while Insights is hidden', async () => {
   const { toJSON } = renderWithProviders(<ForecastLine />)
   await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
   expect(toJSON()).toBeNull()
+})
+
+it('stays off on Home and Insights until turned on in Features', async () => {
+  setForecastOn(false)
+  const { toJSON } = renderWithProviders(<><ForecastLine /><ForecastCard /></>)
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  expect(toJSON()).toBeNull()
+})
+
+it('drops a loaded forecast from Home and Insights once turned off', async () => {
+  const { findByText, queryByText } = renderWithProviders(<><ForecastLine /><ForecastCard /></>)
+  expect(await findByText('Food runs out around 30 Oct')).toBeTruthy()
+  expect(await findByText('Covered till 30 Oct')).toBeTruthy()
+  act(() => setForecastOn(false))
+  expect(queryByText('Food runs out around 30 Oct')).toBeNull()
+  expect(queryByText('Covered till 30 Oct')).toBeNull()
 })
 
 it('drops a forecast it already loaded once Insights is hidden', async () => {
