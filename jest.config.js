@@ -6,6 +6,8 @@ process.env.TZ = process.env.JEST_TZ || 'UTC'
 
 module.exports = {
   preset: 'jest-expo',
+  // Default is cores-1 (9 here), about 1 GB each: one full run fills a 16 GB Mac. CI keeps the default.
+  ...(process.env.CI ? {} : { maxWorkers: 2 }),
   setupFiles: ['./jest.setup.js'],
   setupFilesAfterEnv: ['./jest.setupAfterEnv.js'],
   // The screen-level suites render whole screens and take 1-3s alone. Under a

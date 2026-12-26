@@ -82,6 +82,22 @@ it('finishes from the income step on the starter budget, income split the sugges
   unmount()
 })
 
+// The server once refused this call until the trial started, which locked people who picked an icon out of the app.
+it('still finishes when a picked group icon fails to save', async () => {
+  ;(updateGroup as jest.Mock).mockRejectedValueOnce(new Error('Failed to update group'))
+  const { getByText, getByLabelText, unmount } = renderWithProviders(<SetupScreen />)
+  fireEvent.press(getByText('Continue')) // currency
+  fireEvent.press(getByText(PICK_OWN))
+  fireEvent.press(getByLabelText('Icon: Basket. Change icon'))
+  fireEvent.changeText(getByLabelText('Search icons'), 'dog')
+  fireEvent.press(getByLabelText('Dog'))
+  fireEvent.press(getByText('Continue')) // groups
+  slide(getByLabelText('Slide to finish setup')) // categories
+  await waitFor(() => expect(completed()).toHaveLength(1), { timeout: 3000 })
+  expect(updateGroup).toHaveBeenCalledWith(expect.any(String), { icon: 'Dog' })
+  unmount()
+})
+
 it('asks which day pay lands, and sets the schedule up first from it', async () => {
   const today = toLocalDateString()
   const { getByText, queryByLabelText, getByLabelText, unmount } = renderWithProviders(<SetupScreen />)

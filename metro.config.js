@@ -20,10 +20,15 @@ config.resolver.assetExts = [...config.resolver.assetExts, 'lottie']
 // This app navigates with src/components/nav/FloatingNav.tsx and has no native
 // tabs, so the font is pure weight. If NativeTabs is ever adopted, delete this
 // block — the icons will render as blank glyphs until it's gone.
+//
+// Drop RevenueCat's web billing SDK (about 1 MB of JS) from native bundles too.
+// react-native-purchases only calls into it in a browser or Expo Go; a real
+// build uses the native Play module. Expo Go can't run this app anyway (widgets).
 const emptyModule = { type: 'empty' }
 const defaultResolveRequest = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName.startsWith('@expo-google-fonts/material-symbols')) return emptyModule
+  if (platform !== 'web' && moduleName === '@revenuecat/purchases-js-hybrid-mappings') return emptyModule
   return defaultResolveRequest
     ? defaultResolveRequest(context, moduleName, platform)
     : context.resolveRequest(context, moduleName, platform)
