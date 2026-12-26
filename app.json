@@ -2,7 +2,7 @@
   "expo": {
     "name": "Aviary",
     "slug": "Mobile",
-    "version": "2.18.1",
+    "version": "2.19.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
