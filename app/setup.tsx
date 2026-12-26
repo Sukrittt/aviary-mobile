@@ -703,9 +703,10 @@ function CurrencyWizard({
           for (const g of selectedGroups) {
             const name = g.name.trim();
             await addGroup(name).catch(ignoreConflict);
-            // POST /api/groups takes no icon; set it after, unless the name already implies it.
+            // Set the icon after, unless the name already implies it. Best-effort: an
+            // icon that didn't save must never keep someone from finishing setup.
             const icon = iconOf(g);
-            if (icon !== groupIconKey(name)) await updateGroup(name, { icon });
+            if (icon !== groupIconKey(name)) await updateGroup(name, { icon }).catch(() => {});
             tick();
           }
         })(),
